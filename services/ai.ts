@@ -1,0 +1,10 @@
+import { z } from "zod";
+import { Conversation } from "@/types/audit";
+import { auditSystemPrompt } from "@/prompts/audit-prompt";
+const findingSchema = z.object({ category:z.string(), title:z.string(), description:z.string(), severity:z.enum(["Critical","High","Medium","Low","Info"]), confidence:z.number().min(0).max(1), messagesReferenced:z.array(z.string()), evidence:z.string(), businessImpact:z.string(), recommendation:z.string() });
+export const aiAuditSchema = z.object({ summary:z.string(), findings:z.array(findingSchema), categoryScores:z.array(z.object({category:z.string(),score:z.number().min(0).max(10)})), journey:z.array(z.object({stage:z.string(),messageIds:z.array(z.string()),confidence:z.number().min(0).max(1)})) });
+export type AiAudit = z.infer<typeof aiAuditSchema>;
+export async function auditWithGemini(conversation: Conversation): Promise<AiAudit> { const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not configured. Please add it to .env.local.");
+  const transcript=conversation.messages.map(m=>`[${m.id}] ${m.timestamp} | ${m.speaker}: ${m.content}`).join("\n").slice(0,45000); const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_AUDIT_MODEL || "gemini-2.0-flash"}:generateContent?key=${apiKey}`;
+  for(let attempt=0;attempt<2;attempt++) try { const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(25000),body:JSON.stringify({systemInstruction:{parts:[{text:auditSystemPrompt}]},contents:[{role:"user",parts:[{text:`Audit this conversation:\n${transcript}`}]}],generationConfig:{responseMimeType:"application/json",temperature:0.1}})}); if(!response.ok) continue; const body=await response.json(); return aiAuditSchema.parse(JSON.parse(body.candidates?.[0]?.content?.parts?.[0]?.text ?? "")); } catch { /* retry malformed JSON, timeout or provider error */ } throw new Error("Gemini audit failed after two attempts. Check the API key, model access, and network connection."); }

@@ -1,0 +1,9 @@
+export type Severity = "Critical" | "High" | "Medium" | "Low" | "Info";
+export type FindingStatus = "Pending" | "Approved" | "Rejected" | "Resolved";
+export type Message = { id: string; timestamp: string; speaker: string; role: "counselor" | "lead" | "unknown"; content: string; lineNumber: number };
+export type Conversation = { id: string; filename: string; participants: string[]; messages: Message[]; messageCount: number; createdAt: string; counselor?: string };
+export type Evidence = { messageId: string; quote: string; lineNumber?: number };
+export type Finding = { id: string; conversationId: string; category: string; title: string; description: string; severity: Severity; confidence: number; messagesReferenced: string[]; evidence: string; evidenceItems?: Evidence[]; businessImpact: string; recommendation: string; status: FindingStatus; reviewer?: string; reviewerNotes?: string; createdAt: string };
+export type CategoryScore = { category: string; score: number; maximum: number; label: string };
+export type JourneyStage = { stage: string; messageIds: string[]; confidence: number };
+export type AuditResult = { conversation: Conversation; findings: Finding[]; score: number; summary: string; source: "AI" | "Rules"; categoryScores: CategoryScore[]; journey: JourneyStage[]; needsReview: boolean };
